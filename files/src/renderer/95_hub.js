@@ -1593,6 +1593,34 @@ let hub_props = {
 		}
 	},
 
+	// Fork additions: the calls behind modules/control.js (the control socket)...
+
+	control_goto_ply: function(n) {						// 0 is the root. Walks the main line only.
+		if (typeof n !== "number" || n < 0) {
+			return;
+		}
+		this.tree.goto_root();
+		for (let i = 0; i < n; i++) {
+			if (!this.tree.next()) {
+				break;
+			}
+		}
+		this.position_changed(false, true);
+	},
+
+	control_load_pgn: function(s, ply) {				// PGN loading is asynchronous, so the ply waits for it.
+		this.control_pending_ply = (typeof ply === "number") ? ply : null;
+		this.load_pgn_from_string(s);
+	},
+
+	control_go: function() {
+		this.set_behaviour("analysis_free");
+	},
+
+	control_halt: function() {
+		this.set_behaviour("halt");
+	},
+
 	delete_node: function() {
 		if (this.tree.delete_node()) {
 			this.position_changed(false, true);
@@ -1688,6 +1716,11 @@ let hub_props = {
 			if (success) {
 				this.pgndata = pgndata;
 				this.pgn_choices_start = 0;
+				if (typeof this.control_pending_ply === "number") {		// Fork: see control_load_pgn()
+					let ply = this.control_pending_ply;
+					this.control_pending_ply = null;
+					this.control_goto_ply(ply);
+				}
 			}
 		} else {
 			this.pgndata = pgndata;

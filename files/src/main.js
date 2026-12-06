@@ -29,6 +29,7 @@ if (config.disable_hw_accel) {
 // Other requires...
 
 const alert = require("./modules/alert_main");
+const control = require("./modules/control");
 const custom_uci = require("./modules/custom_uci");
 const engineconfig_io = require("./modules/engineconfig_io");
 const messages = require("./modules/messages");
@@ -177,6 +178,13 @@ function startup() {
 				fn: "open",
 				args: [filename]
 			});
+		}
+
+		// Fork addition: the control socket, off unless the environment asks for it.
+
+		if (process.env.NIBBLER_CONTROL_SOCKET) {
+			let stop_control = control.start(win, process.env.NIBBLER_CONTROL_SOCKET);
+			electron.app.once("will-quit", stop_control);
 		}
 	});
 
