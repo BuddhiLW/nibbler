@@ -144,6 +144,15 @@ let hub_props = {
 		this.position_change_time = performance.now();
 		fenbox.value = this.tree.node.board.fen(true);
 
+		if (new_game_flag) {							// Fork: comments belong to the game they came with.
+			if (this.control_comments_fresh) {
+				this.control_comments_fresh = false;
+			} else {
+				this.control_comments = null;
+			}
+		}
+		this.control_draw_comment();
+
 		if (new_game_flag) {
 			this.node_to_clean = null;
 			this.leela_lock_node = null;
@@ -1608,9 +1617,55 @@ let hub_props = {
 		this.position_changed(false, true);
 	},
 
-	control_load_pgn: function(s, ply) {				// PGN loading is asynchronous, so the ply waits for it.
+	control_load_pgn: function(s, ply, comments) {		// PGN loading is asynchronous, so the ply waits for it.
 		this.control_pending_ply = (typeof ply === "number") ? ply : null;
+		this.control_comments = null;
+		if (typeof comments === "string") {				// JSON object: ply --> text. Ply 0 is the game comment.
+			try {
+				let o = JSON.parse(comments);
+				if (o && typeof o === "object") {
+					this.control_comments = o;
+					this.control_comments_fresh = true;	// Survives the new-game reset of the load that follows.
+				}
+			} catch (err) {
+				console.log("control_load_pgn: comments were not JSON");
+			}
+		}
 		this.load_pgn_from_string(s);
+	},
+
+	control_say: function(s) {							// Free text in the comment box, until the position changes.
+		this.control_show_comment(typeof s === "string" ? s : "");
+	},
+
+	control_show_comment: function(s) {
+		let box = document.getElementById("commentbox");
+		if (!box) {
+			return;
+		}
+		box.textContent = s;							// textContent, never innerHTML: the text comes from outside.
+		box.style.display = (s === "") ? "none" : "block";
+	},
+
+	control_draw_comment: function() {					// The comment of the shown move, if it is on the main line.
+		let text = "";
+		if (this.control_comments) {
+			let node = this.tree.node;
+			let on_main_line = true;
+			for (let n = node; n.parent; n = n.parent) {
+				if (n.parent.children[0] !== n) {
+					on_main_line = false;
+					break;
+				}
+			}
+			if (on_main_line) {
+				let found = this.control_comments[node.depth.toString()];
+				if (typeof found === "string") {
+					text = found;
+				}
+			}
+		}
+		this.control_show_comment(text);
 	},
 
 	control_go: function() {

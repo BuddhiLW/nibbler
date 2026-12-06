@@ -24,7 +24,8 @@ const net = require("net");
 // name on the wire --> [hub method, how many arguments it takes at most]
 
 const calls = {
-	"load_pgn":				["control_load_pgn", 2],		// pgn text, ply to show (optional; default the end)
+	"load_pgn":				["control_load_pgn", 3],		// pgn text, ply to show (or -1 for the end), comments as a JSON object {ply: text}
+	"say":					["control_say", 1],				// free text in the comment box, until the position changes
 	"load_fen":				["load_fen", 1],
 	"goto_ply":				["control_goto_ply", 1],		// 0 is the root; mainline only
 	"goto_root":			["goto_root", 0],

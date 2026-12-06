@@ -28,11 +28,27 @@ body {
 	display: grid;
 	height: 100vh;
 	grid-template-columns: min-content 1fr;
-	grid-template-rows: min-content min-content 1fr;
+	grid-template-rows: min-content min-content min-content 1fr;
 	grid-template-areas:
 		"a b"
 		"f f"
+		"h h"
 		"g g";
+}
+
+#commentbox {								/* Fork: the comment on the shown move, set over the control socket */
+	grid-area: h;
+	margin: 1em 1em 0 1em;
+	display: none;							/* shown only while there is a comment */
+	border-left: 3px solid #6cccee;
+	color: #dddddd;
+	font-family: sans-serif;
+	font-size: 115%;
+	line-height: 1.4;
+	padding: 0.4em 0.8em;
+	pointer-events: auto;
+	user-select: text;
+	white-space: pre-wrap;
 }
 
 #rightgridder {
