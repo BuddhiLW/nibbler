@@ -180,10 +180,13 @@ function startup() {
 			});
 		}
 
-		// Fork addition: the control socket, off unless the environment asks for it.
+		// Fork addition: the control socket. On by default at control.default_path();
+		// NIBBLER_CONTROL_SOCKET names another path, or turns it off with "off".
 
-		if (process.env.NIBBLER_CONTROL_SOCKET) {
-			let stop_control = control.start(win, process.env.NIBBLER_CONTROL_SOCKET);
+		let control_path = process.env.NIBBLER_CONTROL_SOCKET || control.default_path();
+
+		if (control_path !== "off") {
+			let stop_control = control.start(win, control_path);
 			electron.app.once("will-quit", stop_control);
 		}
 	});

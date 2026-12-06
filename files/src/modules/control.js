@@ -3,8 +3,9 @@
 // Control socket (fork addition). Lets another local program drive this window:
 // load a game, go to a position, start or halt the engine.
 //
-// Off unless the environment variable NIBBLER_CONTROL_SOCKET names a path. A Unix
-// domain socket is created there with mode 0600, so only the same user can reach it.
+// On by default: a Unix domain socket at $XDG_RUNTIME_DIR/nibbler-control.sock, mode
+// 0600, so only the same user can reach it. The environment variable
+// NIBBLER_CONTROL_SOCKET names another path, or turns it off with the value "off".
 //
 // Protocol: one JSON object per line, in both directions.
 //
@@ -20,6 +21,8 @@
 
 const fs = require("fs");
 const net = require("net");
+const os = require("os");
+const path = require("path");
 
 // name on the wire --> [hub method, how many arguments it takes at most]
 
@@ -85,13 +88,49 @@ function handle_line(win, socket, line) {
 	reply(socket, {id: id, ok: true});
 }
 
+exports.default_path = function() {
+	return path.join(process.env.XDG_RUNTIME_DIR || os.tmpdir(), "nibbler-control.sock");
+};
+
+// The first window owns the socket. A second window must not take it away, so the
+// path is probed first: only a socket nobody answers on is stale and replaced.
+
 exports.start = function(win, socket_path) {
 
-	try {
-		fs.unlinkSync(socket_path);				// A stale socket from a previous run.
-	} catch (err) {
-		// Usually: there was none.
-	}
+	let server = null;
+	let owner = false;
+
+	let probe = net.connect(socket_path);
+
+	probe.once("connect", () => {
+		probe.destroy();
+		console.log(`Control socket ${socket_path} belongs to another window; this one has none.`);
+	});
+
+	probe.once("error", () => {
+		try {
+			fs.unlinkSync(socket_path);			// A stale socket from a previous run.
+		} catch (err) {
+			// Usually: there was none.
+		}
+		server = listen(win, socket_path);
+		owner = true;
+	});
+
+	return function stop() {
+		if (!owner) {
+			return;
+		}
+		try {
+			server.close();
+			fs.unlinkSync(socket_path);
+		} catch (err) {
+			// Already gone.
+		}
+	};
+};
+
+function listen(win, socket_path) {
 
 	let server = net.createServer((socket) => {
 
@@ -126,12 +165,5 @@ exports.start = function(win, socket_path) {
 		console.log(`Control socket listening at ${socket_path}`);
 	});
 
-	return function stop() {
-		try {
-			server.close();
-			fs.unlinkSync(socket_path);
-		} catch (err) {
-			// Already gone.
-		}
-	};
-};
+	return server;
+}
